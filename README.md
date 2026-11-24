@@ -43,7 +43,7 @@ cartes/
   segmentation.py     détection et redressement de la carte        (Murtaza)
   texte.py            EAST + Tesseract                             (Joumana)
   elements.py         visage, code-barres, QR, couleur             (Chanez)
-  caracteristiques.py vecteur de caractéristiques                  (P1 + P3)
+  caracteristiques.py vecteur de caractéristiques                  (Joumana + Chanez)
   classification.py   règles pondérées + probabilités              (Joumana)
   visualisation.py    tous les dessins                             (Maëva)
   video.py            flux vidéo                                   (Murtaza)
@@ -62,9 +62,4 @@ models/                modèles (non versionnés)
 6. Pas de `cv.imshow` ni d'écriture de fichier dans les modules `cartes/*` : le débogage passe par `analyse.debug[...]`, affiché par `main.py --debug`.
 7. Ne jamais versionner : modèles `.pb`, `.exe`, `config_local.py`, `data/dst/`.
 
-Mise en route du dépôt (une seule fois, par Joumana) :
 
-```bash
-git init && git add . && git commit -m "Squelette du projet"
-git branch -M main && git remote add origin <url> && git push -u origin main
-```
