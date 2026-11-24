@@ -1,0 +1,13 @@
+# modèles et exécutables lourds : à récupérer sur Moodle, pas dans git
+models/*.pb
+*.exe
+# sorties générées
+data/dst/*
+!data/dst/.gitkeep
+# réglages personnels (chemin tesseract...)
+config_local.py
+__pycache__/
+*.pyc
+.spyproject/
+.vscode/
+.idea/

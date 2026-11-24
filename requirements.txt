@@ -1,0 +1,4 @@
+opencv-python>=4.6,<5   # OpenCV 5 retire CascadeClassifier (Haar)
+numpy
+pytesseract
+pytest
