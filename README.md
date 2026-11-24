@@ -57,7 +57,7 @@ models/                modèles (non versionnés)
 1. `main` doit **toujours fonctionner**. On n'y pousse jamais directement.
 2. Une branche par tâche : `git checkout -b seg/orientation`, `ocr/psm`, `pre/clahe`...
 3. On ne modifie que **ses** fichiers. Pour toucher `types.py`, `pipeline.py` ou le fichier d'un autre : on prévient le groupe et Joumana relit.
-4. Avant chaque push : `python tests/test_contrats.py` puis `python evaluate.py`. Indiquer le score obtenu dans la description de la pull request.
+4. Avant chaque push : `python tests/test_contrats.py` puis `python evaluate.py`. Indiquer le score obtenu dans la description de la merge request.
 5. Petits commits, messages clairs : `segmentation: repli Otsu quand Canny échoue`.
 6. Pas de `cv.imshow` ni d'écriture de fichier dans les modules `cartes/*` : le débogage passe par `analyse.debug[...]`, affiché par `main.py --debug`.
 7. Ne jamais versionner : modèles `.pb`, `.exe`, `config_local.py`, `data/dst/`.

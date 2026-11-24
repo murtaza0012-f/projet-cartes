@@ -1,0 +1,5 @@
+tests:
+  image: python:3.12
+  script:
+    - pip install "opencv-python-headless<5" numpy pytesseract
+    - python tests/test_contrats.py

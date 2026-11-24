@@ -65,7 +65,7 @@ Chaque personne est **propriétaire** d'un ou deux fichiers, ce qui évite les c
 - **`texte.py`** : régler EAST (taille d'entrée, seuils), la fusion en lignes et la préparation OCR ; tester `--psm 6` / `--psm 7` et `fra` / `eng`
 - **`caracteristiques.py`** (partie texte) : mots-clés réellement lus, bande MRZ, dates
 - **`classification.py`** : règles, poids, seuil « inconnu », hiérarchie, explications
-- **Gardienne** de `types.py` et `pipeline.py` ; relit et fusionne les pull requests
+- **Gardienne** de `types.py` et `pipeline.py` ; relit et fusionne les merge requests
 - **Rapport** : « Extraction du texte » et « Classification »
 
 ### Murtaza — segmentation et vidéo
