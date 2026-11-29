@@ -46,7 +46,7 @@ def redresser(img: np.ndarray, quad: np.ndarray, taille=config.TAILLE_CARTE) -> 
     return cv.warpPerspective(img, M, (w, h))
 
 
-def _verifier_ratio_carte(quad: np.ndarray) -> bool:
+def verifier_ratio_carte(quad: np.ndarray) -> bool:
     """Vérifie si le ratio largeur/hauteur est réaliste pour une carte """
     rect = ordonner_points(quad)
     (hg, hd, bd, bg)  = rect
@@ -65,8 +65,48 @@ def _verifier_ratio_carte(quad: np.ndarray) -> bool:
     #Vérifier avec les seuils définis dans le config.py
     return config.RATIO_CARTE_MIN <= ratio <= config.RATIO_CARTE_MAX
 
+def trouver_quad_par_otsu(img: np.ndarray, aire_image: float, debug: dict | None=None) -> np.ndarray | None:
+    """Méthode de secours : Otsu + morphologie quand Canny échoue (fond clair/carte claire)."""
+    gris = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+
+    # 1. Binarisaation avec Otsu
+    _, binaire = cv.threshold(gris, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU)
+
+    # 2. Fermeture morphologique pour boucher les trous et lisser les bords
+    noyau = cv.getStructuringElement(cv.MORPH_RECT, (7, 7))
+    binaire = cv.morphologyEx(binaire, cv.MORPH_CLOSE, noyau, iterations=2)
+
+    if debug is not None:
+        debug["segmentation_otsu"] = binaire
+
+    # 3. Recherche de contours sur l'image binaire
+    contours, _ = cv.findContours(binaire, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
+
+    for c in sorted(contours, key=cv.contourArea, reverse=True)[:5]:
+        if cv.contourArea(c) < config.AIRE_MIN_CARTE * aire_image:
+            break
+
+        approx = cv.approxPolyDP(c, config.APPROX_EPSILON * cv.arcLength(c, True), True)
+        if len(approx) == 4 and cv.isContourConvex(approx):
+            quad = approx.reshape(4, 2)
+            if verifier_ratio_carte(quad):
+                return quad
+
+        rect = cv.boxPoints(cv.minAreaRect(c))
+        if cv.contourArea(c) > config.COUVERTURE_MIN_RECT * cv.contourArea(rect):
+            if verifier_ratio_carte(rect):
+                return rect.astype(int)
+    return None
+        
+
+
+
 
 def trouver_quadrilatere(img: np.ndarray, debug: dict | None = None) -> np.ndarray | None:
+    """Cherche un quadrilatère avec Cqnny, puis avec Otsu en secours."""
+    aire_image = img.shape[0] * img.shape[1]
+    
+    # 1ère tentative : CANNY (bords)
     gris = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
     gris = cv.GaussianBlur(gris, config.CANNY_FLOU, 0)
     bords = cv.Canny(gris, config.CANNY_SEUILS[0], config.CANNY_SEUILS[1])
@@ -74,7 +114,6 @@ def trouver_quadrilatere(img: np.ndarray, debug: dict | None = None) -> np.ndarr
     if debug is not None:
         debug["segmentation_bords"] = bords
     contours, _ = cv.findContours(bords, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
-    aire_image = img.shape[0] * img.shape[1]
     for c in sorted(contours, key=cv.contourArea, reverse=True)[:5]:
         if cv.contourArea(c) < config.AIRE_MIN_CARTE * aire_image:
             break
@@ -82,15 +121,17 @@ def trouver_quadrilatere(img: np.ndarray, debug: dict | None = None) -> np.ndarr
         approx = cv.approxPolyDP(c, config.APPROX_EPSILON * cv.arcLength(c, True), True)
         if len(approx) == 4 and cv.isContourConvex(approx):
             quad = approx.reshape(4, 2)
-            if _verifier_ratio_carte(quad):
+            if verifier_ratio_carte(quad):
                 return quad #Ratio valide -> on renvoi directement
 
         # --- Test 2 (repli) : minAreaRect
         rect = cv.boxPoints(cv.minAreaRect(c))
         if cv.contourArea(c) > config.COUVERTURE_MIN_RECT * cv.contourArea(rect):
-            if _verifier_ratio_carte(rect):
+            if verifier_ratio_carte(rect):
                 return rect.astype(int) # Ratio valide -> on renvoi directement
-    return None
+
+    # 2ème tentative : OTSU (si Canny a échoué)
+    return trouver_quad_par_otsu(img, aire_image, debug)
 
 
 def segmenter(img: np.ndarray, debug: dict | None = None) -> tuple[np.ndarray, np.ndarray | None]:
