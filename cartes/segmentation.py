@@ -46,11 +46,31 @@ def redresser(img: np.ndarray, quad: np.ndarray, taille=config.TAILLE_CARTE) -> 
     return cv.warpPerspective(img, M, (w, h))
 
 
+def _verifier_ratio_carte(quad: np.ndarray) -> bool:
+    """Vérifie si le ratio largeur/hauteur est réaliste pour une carte """
+    rect = ordonner_points(quad)
+    (hg, hd, bd, bg)  = rect
+
+    # Calculer la largeur et la hauter reelles (en pixels)
+    largeur = max(np.linalg.norm(hd - hg), np.linalg.norm(bd - bg))
+    hauteur = max(np.linalg.norm(bg - hg), np.linalg.norm(bd - hd))
+
+    #Sécurité : éviter la division par zéro
+    if largeur == 0 or hauteur == 0:
+        return False
+
+    # Calculer le ratio max/min pour étre indépendant de l'orientation (portrait/paysage)
+    ratio = max(largeur, hauteur) / min(largeur, hauteur)
+
+    #Vérifier avec les seuils définis dans le config.py
+    return config.RATIO_CARTE_MIN <= ratio <= config.RATIO_CARTE_MAX
+
+
 def trouver_quadrilatere(img: np.ndarray, debug: dict | None = None) -> np.ndarray | None:
     gris = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
-    gris = cv.GaussianBlur(gris, (5, 5), 0)
-    bords = cv.Canny(gris, 50, 150)
-    bords = cv.dilate(bords, cv.getStructuringElement(cv.MORPH_RECT, (5, 5)))
+    gris = cv.GaussianBlur(gris, config.CANNY_FLOU, 0)
+    bords = cv.Canny(gris, config.CANNY_SEUILS[0], config.CANNY_SEUILS[1])
+    bords = cv.dilate(bords, cv.getStructuringElement(cv.MORPH_RECT, config.DILATE_TAILLE))
     if debug is not None:
         debug["segmentation_bords"] = bords
     contours, _ = cv.findContours(bords, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
@@ -58,13 +78,18 @@ def trouver_quadrilatere(img: np.ndarray, debug: dict | None = None) -> np.ndarr
     for c in sorted(contours, key=cv.contourArea, reverse=True)[:5]:
         if cv.contourArea(c) < config.AIRE_MIN_CARTE * aire_image:
             break
-        approx = cv.approxPolyDP(c, 0.02 * cv.arcLength(c, True), True)
+        # --- Test 1 : approxPolyDP (4 côtés et convexe)
+        approx = cv.approxPolyDP(c, config.APPROX_EPSILON * cv.arcLength(c, True), True)
         if len(approx) == 4 and cv.isContourConvex(approx):
-            return approx.reshape(4, 2)
-        # repli : rectangle de surface minimale autour du contour
+            quad = approx.reshape(4, 2)
+            if _verifier_ratio_carte(quad):
+                return quad #Ratio valide -> on renvoi directement
+
+        # --- Test 2 (repli) : minAreaRect
         rect = cv.boxPoints(cv.minAreaRect(c))
-        if cv.contourArea(c) > 0.85 * cv.contourArea(rect):
-            return rect.astype(int)
+        if cv.contourArea(c) > config.COUVERTURE_MIN_RECT * cv.contourArea(rect):
+            if _verifier_ratio_carte(rect):
+                return rect.astype(int) # Ratio valide -> on renvoi directement
     return None
 
 
