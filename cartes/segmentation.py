@@ -97,5 +97,30 @@ def segmenter(img: np.ndarray, debug: dict | None = None) -> tuple[np.ndarray, n
     """Point d'entrée du module."""
     quad = trouver_quadrilatere(img, debug)
     if quad is None:
-        return cv.resize(img, config.TAILLE_CARTE), None
+        # --- FALLBACK : Redimentionnemnt avec conservation du ration + Paddining
+        h_img, w_img = img.shape[:2]
+        w_cible, h_cible = config.TAILLE_CARTE # TAILLE_CARTE = (w h)
+
+        # 1. Caluler du facteur d'échelle (on prend le minimum pour que tout rentre)
+        echelle = min(w_cible / w_img, h_cible / h_img)
+        new_w = int(w_img * echelle)
+        new_h = int(h_img * echelle)
+
+        # 2. Redimentionnement de l'image originale
+        img_redim = cv.resize(img, (new_w, new_h), interpolation=cv.INTER_AREA)
+
+        # 3. Création d'un fond noir de la taille exacte de la carte
+        fond = np.zeros((h_cible, w_cible, 3), dtype=np.uint8)
+
+        # 4. calcul des décalages pour centrer l'image
+        dx = (w_cible - new_w) // 2
+        dy = (h_cible - new_h) // 2
+
+        # 5. collage de l'image au centre du fond
+        fond[dy:dy+new_h, dx:dx+new_w] = img_redim
+
+        if debug is not None: 
+            debug["segmentation_fallback"] = fond
+
+        return fond, None
     return redresser(img, quad), quad
